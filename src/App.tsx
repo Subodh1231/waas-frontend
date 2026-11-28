@@ -5,6 +5,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import LoadingSpinner from './components/LoadingSpinner';
 import ClinicRoleRoute from './routes/ClinicRoleRoute';
 import ClinicalFeatureRoute from './routes/ClinicalFeatureRoute';
+import PlatformAdminRoute from './routes/PlatformAdminRoute';
 
 // Lazy load pages for code splitting
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -33,6 +34,7 @@ const HelpDocumentBrandingPage = lazy(() => import('./pages/HelpDocumentBranding
 const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage'));
 const ClinicalVisitPage = lazy(() => import('./pages/ClinicalVisitPage'));
 const DoctorProfessionalProfilePage = lazy(() => import('./pages/DoctorProfessionalProfilePage'));
+const FounderConsolePage = lazy(() => import('./pages/FounderConsolePage'));
 
 function App() {
   return (
@@ -57,6 +59,15 @@ function App() {
           {/* Public patient booking page - bookzi.in/c/{slug} */}
           <Route path="/c/:slug" element={<PublicClinicPage />} />
           <Route path="/f/:token" element={<PublicFeedbackPage />} />
+
+          <Route
+            path="/platform"
+            element={<PlatformAdminRoute><FounderConsolePage /></PlatformAdminRoute>}
+          />
+          <Route
+            path="/platform/clinics/:clinicId"
+            element={<PlatformAdminRoute><FounderConsolePage /></PlatformAdminRoute>}
+          />
 
           {/* Keep old setup links working without forcing the sequential wizard. */}
           <Route element={<ProtectedRoute />}>

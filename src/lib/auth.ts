@@ -5,6 +5,7 @@ const TOKEN_KEY = 'waas_token';
 const TENANT_KEY = 'waas_tenant';
 const ONBOARDING_STATUS_KEY = 'waas_onboarding_status';
 const CLINIC_ROLES_KEY = 'waas_clinic_roles';
+const PLATFORM_ADMIN_KEY = 'waas_platform_admin';
 
 export interface ClinicMembershipSummary {
   tenantId: string;
@@ -28,6 +29,7 @@ export interface LoginResponse {
   userId?: string;
   email?: string;
   memberships?: ClinicMembershipSummary[];
+  platformAdmin?: boolean | null;
 }
 
 export interface UserPayload {
@@ -64,9 +66,15 @@ export const persistLoginResponse = (response: LoginResponse): void => {
     localStorage.setItem(CLINIC_ROLES_KEY, JSON.stringify(selectedMembership.roles));
   } else {
     localStorage.removeItem(CLINIC_ROLES_KEY);
+    localStorage.removeItem(PLATFORM_ADMIN_KEY);
   }
   if (response.onboardingStatus) {
     localStorage.setItem(ONBOARDING_STATUS_KEY, response.onboardingStatus);
+  }
+  if (response.platformAdmin === true) {
+    localStorage.setItem(PLATFORM_ADMIN_KEY, 'true');
+  } else if (response.platformAdmin === false) {
+    localStorage.removeItem(PLATFORM_ADMIN_KEY);
   }
 };
 
@@ -84,6 +92,8 @@ export const getClinicRoles = (): string[] => {
 };
 
 export const hasClinicRole = (role: string): boolean => getClinicRoles().includes(role);
+
+export const isPlatformAdmin = (): boolean => localStorage.getItem(PLATFORM_ADMIN_KEY) === 'true';
 
 /**
  * Logout user - clear localStorage and redirect to login

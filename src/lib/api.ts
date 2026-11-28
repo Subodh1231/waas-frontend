@@ -373,6 +373,7 @@ export interface CreateAppointmentRequest {
   startTime: string; // ISO 8601 format
   durationMinutes?: number;
   notes?: string;
+  bookingOrigin?: 'STAFF_MANUAL' | 'WALK_IN';
   source?: 'MANUAL' | 'WHATSAPP' | 'ONLINE';
   payment?: {
     status?: 'PENDING' | 'PAID' | 'PARTIAL' | 'REFUNDED';
@@ -1172,9 +1173,27 @@ export const getPublicSlots = async (
  */
 export const createPublicBooking = async (
   slug: string,
-  request: PublicBookingRequest
+  request: PublicBookingRequest,
+  attribution?: { source: string | null; signature: string | null }
 ): Promise<PublicBookingConfirmation> => {
-  const response = await api.post(`/api/public/clinics/${slug}/bookings`, request);
+  const response = await api.post(`/api/public/clinics/${slug}/bookings`, request, {
+    params: attribution?.source && attribution.signature
+      ? { source: attribution.source, attributionSignature: attribution.signature }
+      : undefined,
+  });
+  return response.data;
+};
+
+export interface BookingAttributionLink {
+  slug: string;
+  source: string;
+  signature: string;
+}
+
+export const getBookingAttributionLink = async (source: string): Promise<BookingAttributionLink> => {
+  const response = await api.get<BookingAttributionLink>('/api/tenants/me/booking-attribution-link', {
+    params: { source },
+  });
   return response.data;
 };
 

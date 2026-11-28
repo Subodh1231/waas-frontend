@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarDays, Home, Menu, Plus, Users, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getClinicRoles, logout } from '../lib/auth';
+import { getClinicRoles, isPlatformAdmin, logout } from '../lib/auth';
 import ClinicSwitcher from './ClinicSwitcher';
 import { clinicalFeatureEnabled } from '../lib/clinical';
 
@@ -25,6 +25,7 @@ const MobileNavigation = () => {
       { label: 'Document branding', to: '/settings?section=documents' },
       { label: 'Settings', to: '/settings' },
     ] : []),
+    ...(isPlatformAdmin() ? [{ label: 'Founder Console', to: '/platform' }] : []),
     ...(clinicalFeatureEnabled && doctor && !receptionist
       ? [{ label: 'Doctor profile', to: '/clinical/profile' }]
       : []),

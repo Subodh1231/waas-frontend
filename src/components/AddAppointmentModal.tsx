@@ -59,6 +59,7 @@ export default function AddAppointmentModal({
   );
   const [time, setTime] = useState(defaultTime || '');
   const [notes, setNotes] = useState('');
+  const [bookingOrigin, setBookingOrigin] = useState<'STAFF_MANUAL' | 'WALK_IN'>('STAFF_MANUAL');
   
   // Payment state
   const [paymentStatus, setPaymentStatus] = useState<'PENDING' | 'PAID' | 'PARTIAL' | 'REFUNDED'>('PENDING');
@@ -273,6 +274,7 @@ export default function AddAppointmentModal({
       startTime,
       durationMinutes: selectedService?.durationMinutes,
       notes: notes || undefined,
+      bookingOrigin,
       source: 'MANUAL',
       payment: isDoctorOnly ? undefined : {
         status: paymentStatus,
@@ -310,6 +312,7 @@ export default function AddAppointmentModal({
     setDate('');
     setTime('');
     setNotes('');
+    setBookingOrigin('STAFF_MANUAL');
     setAvailability(null);
     setError('');
   };
@@ -542,6 +545,22 @@ export default function AddAppointmentModal({
               </p>
             )}
           </div>
+
+          {!isDoctorOnly && (
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Booking origin</label>
+              <select
+                value={bookingOrigin}
+                onChange={(event) => setBookingOrigin(
+                  event.target.value === 'WALK_IN' ? 'WALK_IN' : 'STAFF_MANUAL'
+                )}
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="STAFF_MANUAL">Staff entered (phone, WhatsApp, or scheduled in person)</option>
+                <option value="WALK_IN">Walk-in patient</option>
+              </select>
+            </div>
+          )}
 
           {/* Date & Time */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

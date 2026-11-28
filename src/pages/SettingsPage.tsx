@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Settings, Building2, Clock, DollarSign, Bell, CreditCard, FileText, Globe, Users, QrCode, User } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Link, useSearchParams } from 'react-router-dom';
-import api, { getApiErrorMessage, getClinicReadiness, type ClinicReadiness } from '../lib/api';
+import api, { getApiErrorMessage, getBookingAttributionLink, getClinicReadiness, type ClinicReadiness } from '../lib/api';
 import WhatsAppSettingsTab from '../components/WhatsAppSettingsTab';
 import StaffManagementTab from '../components/StaffManagementTab';
 import BookingPosterTools from '../components/BookingPosterTools';
@@ -102,6 +102,10 @@ const SettingsPage = () => {
   const [readinessLoading, setReadinessLoading] = useState(true);
   const [readinessError, setReadinessError] = useState('');
   const [copyError, setCopyError] = useState('');
+  const [qrBookingPageUrl, setQrBookingPageUrl] = useState('');
+  const [qrAttributionLoading, setQrAttributionLoading] = useState(false);
+  const [qrAttributionError, setQrAttributionError] = useState('');
+  const [qrRetryVersion, setQrRetryVersion] = useState(0);
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState('');
@@ -149,6 +153,34 @@ const SettingsPage = () => {
   const bookingSlug = readiness?.slug || tenant?.slug;
   const bookingPageUrl = bookingSlug ? `${window.location.origin}/c/${bookingSlug}` : '';
 
+  useEffect(() => {
+    if (!readiness?.bookingReady || !bookingSlug) {
+      setQrBookingPageUrl('');
+      setQrAttributionError('');
+      return;
+    }
+
+    let active = true;
+    setQrAttributionLoading(true);
+    setQrAttributionError('');
+    getBookingAttributionLink('CLINIC_QR')
+      .then(({ slug, source, signature }) => {
+        if (!active) return;
+        const query = new URLSearchParams({ source, attributionSignature: signature });
+        setQrBookingPageUrl(`${window.location.origin}/c/${slug}?${query.toString()}`);
+      })
+      .catch((error: unknown) => {
+        if (active) setQrAttributionError(getApiErrorMessage(error, 'Could not prepare an attributed QR link.'));
+      })
+      .finally(() => {
+        if (active) setQrAttributionLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [readiness?.bookingReady, bookingSlug, qrRetryVersion]);
+
   const copyBookingUrl = async () => {
     if (!bookingPageUrl) return;
     setCopyError('');
@@ -162,7 +194,7 @@ const SettingsPage = () => {
   };
 
   const downloadQrCode = () => {
-    if (!readiness?.bookingReady || !bookingPageUrl) return;
+    if (!readiness?.bookingReady || !qrBookingPageUrl) return;
     const canvas = document.getElementById('booking-qr-canvas') as HTMLCanvasElement | null;
     if (!canvas) return;
     const link = document.createElement('a');
@@ -775,7 +807,8 @@ const SettingsPage = () => {
               ) : bookingPageUrl ? (
                 <div className="space-y-6">
                   <p className="text-gray-600">
-                    Share this link or QR code so patients can book an appointment directly - no app required.
+                    Share the booking link or the QR code so patients can book an appointment directly - no app required.
+                    QR bookings are attributed separately; the generic link remains unchanged.
                   </p>
 
                   <div>
@@ -800,17 +833,36 @@ const SettingsPage = () => {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">QR code</label>
-                    <div className="inline-block p-4 bg-white border border-gray-200 rounded-lg">
-                      <QRCodeCanvas id="booking-qr-canvas" value={bookingPageUrl} size={200} />
-                    </div>
-                    <div>
-                      <button
-                        onClick={downloadQrCode}
-                        className="mt-3 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm"
-                      >
-                        Download QR Code
-                      </button>
-                    </div>
+                    {qrAttributionLoading ? (
+                      <p role="status" className="text-sm text-gray-600">Preparing a source-tracked QR link...</p>
+                    ) : qrAttributionError ? (
+                      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                        <p>{qrAttributionError}</p>
+                        <button
+                          type="button"
+                          onClick={() => setQrRetryVersion((current) => current + 1)}
+                          className="mt-2 font-semibold underline"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    ) : qrBookingPageUrl ? (
+                      <>
+                        <div className="inline-block p-4 bg-white border border-gray-200 rounded-lg">
+                          <QRCodeCanvas id="booking-qr-canvas" value={qrBookingPageUrl} size={200} />
+                        </div>
+                        <div>
+                          <button
+                            onClick={downloadQrCode}
+                            className="mt-3 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm"
+                          >
+                            Download QR Code
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-sm text-gray-600">The QR tracking link is not available yet.</p>
+                    )}
                     <p className="mt-2 text-sm text-gray-500">
                       Print this at reception, in the waiting room, or on prescriptions - scanning it opens your booking page directly.
                     </p>
@@ -821,14 +873,18 @@ const SettingsPage = () => {
                     <p className="mb-4 mt-1 text-sm text-gray-600">
                       Download a ready-to-print poster featuring your clinic, booking QR code, and link.
                     </p>
-                    <BookingPosterTools
-                      bookingUrl={bookingPageUrl}
-                      clinicSlug={bookingSlug || ''}
-                      clinicName={tenant?.name || 'Clinic'}
-                      clinicLogoUrl={tenant?.logoUrl}
-                      clinicPhone={tenant?.phone}
-                      clinicAddress={tenant?.address}
-                    />
+                    {qrBookingPageUrl ? (
+                      <BookingPosterTools
+                        bookingUrl={qrBookingPageUrl}
+                        clinicSlug={bookingSlug || ''}
+                        clinicName={tenant?.name || 'Clinic'}
+                        clinicLogoUrl={tenant?.logoUrl}
+                        clinicPhone={tenant?.phone}
+                        clinicAddress={tenant?.address}
+                      />
+                    ) : (
+                      <p className="text-sm text-gray-600">The poster will be available once the source-tracked QR link is ready.</p>
+                    )}
                   </div>
                 </div>
               ) : (

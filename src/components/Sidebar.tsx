@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
 import SidebarItem from './SidebarItem';
-import { hasClinicRole, logout } from '../lib/auth';
+import { hasClinicRole, isPlatformAdmin, logout } from '../lib/auth';
 import ClinicSwitcher from './ClinicSwitcher';
 import { clinicalFeatureEnabled } from '../lib/clinical';
 
@@ -21,6 +21,7 @@ const Sidebar = () => {
     ...(admin ? [{ path: '/services', label: 'Services' }] : []),
     ...(admin ? [{ path: '/feedback', label: 'Feedback' }] : []),
     ...(admin ? [{ path: '/settings', label: 'Settings' }] : []),
+    ...(isPlatformAdmin() ? [{ path: '/platform', label: 'Founder Console' }] : []),
     { path: '/help', label: 'Help' },
   ];
 

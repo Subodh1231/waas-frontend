@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Phone, MapPin, Calendar, Clock, CheckCircle2, Loader2 } from 'lucide-react';
 import axios from 'axios';
 import {
@@ -29,6 +29,7 @@ const weekdayName = (date: string) =>
 
 const PublicClinicPage = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
 
   const [clinic, setClinic] = useState<PublicClinic | null>(null);
   const [loading, setLoading] = useState(true);
@@ -137,6 +138,9 @@ const PublicClinicPage = () => {
         patientName: patientName.trim(),
         patientPhone: patientPhone.trim(),
         patientEmail: patientEmail.trim() || undefined,
+      }, {
+        source: searchParams.get('source'),
+        signature: searchParams.get('attributionSignature'),
       });
       setConfirmation(result);
     } catch (err: unknown) {

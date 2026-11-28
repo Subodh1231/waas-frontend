@@ -30,7 +30,7 @@ const HelpPatientBookingPage = () => {
             <section>
               <h2 className="text-xl font-semibold text-gray-900">Where to find the booking URL</h2>
               <p className="mt-2 text-gray-600">
-                In the app, open <span className="font-medium text-gray-900">Settings → Booking Page</span>. Bookzi displays the clinic URL and the QR code that can be copied or downloaded.
+                In the app, open <span className="font-medium text-gray-900">Settings → Booking Page</span>. Bookzi displays the clinic URL and a QR code that can be downloaded or printed. The QR code and poster use a source-tracked link; the plain clinic URL remains available separately.
               </p>
             </section>
 
@@ -49,7 +49,7 @@ const HelpPatientBookingPage = () => {
             <section>
               <h2 className="text-xl font-semibold text-gray-900">How the QR code works</h2>
               <p className="mt-2 text-gray-600">
-                Scanning the QR code opens the clinic’s public booking page directly. This is helpful for reception desks, waiting rooms, prescriptions, or places where patients can quickly access booking without typing a link.
+                Scanning the QR code opens the same public booking page directly. Bookzi can distinguish bookings from the tracked QR link from bookings through the plain clinic URL; this does not change the patient booking steps. Historical bookings are not relabeled as QR bookings.
               </p>
             </section>
 

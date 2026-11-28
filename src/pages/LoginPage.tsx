@@ -35,6 +35,10 @@ const LoginPage = () => {
       const session = await login(email, password);
       
       // Success - navigate to dashboard
+      if (session.platformAdmin) {
+        navigate('/platform');
+        return;
+      }
       const roles = session.memberships?.find((membership) => membership.tenantId === session.tenantId)?.roles || [];
       const doctorOnly = roles.includes('DOCTOR') && !roles.includes('ADMIN') && !roles.includes('RECEPTIONIST');
       navigate(doctorOnly ? '/appointments' : '/dashboard');

@@ -96,7 +96,7 @@ const HelpGettingStartedPage = () => {
             <section>
               <h2 className="text-xl font-semibold text-gray-900">7. Share your booking link or QR code</h2>
               <p className="mt-2 text-gray-600">
-                After your clinic is ready, open Settings → Booking Page to copy the link, download the QR code or create a booking poster. These sharing tools stay unavailable until the required clinic, provider, service and availability details are in place.
+                After your clinic is ready, open Settings → Booking Page to copy the plain clinic link, download the source-tracked QR code or create a booking poster. Patients follow the same booking steps with either option; only bookings through the QR link are counted as QR referrals.
               </p>
             </section>
 
