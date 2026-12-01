@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { Plus, Edit2, Trash2, Filter, ToggleLeft, ToggleRight, X } from 'lucide-react';
 import api, { type ServiceItem, type Staff } from '../lib/api';
 
@@ -14,6 +15,7 @@ interface ServiceFormData {
   isActive: boolean;
   onlineBookable: boolean;
   providerId: string;
+  bookingPolicyOverride: '' | 'INSTANT_CONFIRMATION' | 'CLINIC_APPROVAL';
 }
 
 const CATEGORIES = [
@@ -65,7 +67,8 @@ const ServicesPage = () => {
     bufferMinutes: '0',
     isActive: true,
     onlineBookable: true,
-    providerId: ''
+    providerId: '',
+    bookingPolicyOverride: ''
   });
   
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -122,7 +125,8 @@ const ServicesPage = () => {
       bufferMinutes: '0',
       isActive: true,
       onlineBookable: true,
-      providerId: ''
+      providerId: '',
+      bookingPolicyOverride: ''
     });
     setShowModal(true);
   };
@@ -140,7 +144,8 @@ const ServicesPage = () => {
       bufferMinutes: service.bufferMinutes?.toString() || '0',
       isActive: service.isActive !== false,
       onlineBookable: service.onlineBookable !== false,
-      providerId: service.providerId || ''
+      providerId: service.providerId || '',
+      bookingPolicyOverride: service.bookingPolicyOverride || ''
     });
     setShowModal(true);
   };
@@ -149,6 +154,9 @@ const ServicesPage = () => {
     setShowModal(false);
     setEditingService(null);
   };
+
+  const serviceDialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(showModal, serviceDialogRef, closeModal);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +178,8 @@ const ServicesPage = () => {
       bufferMinutes: parseInt(formData.bufferMinutes),
       isActive: formData.isActive,
       onlineBookable: formData.onlineBookable,
-      providerId: formData.providerId || null
+      providerId: formData.providerId || null,
+      bookingPolicyOverride: formData.bookingPolicyOverride || null
     };
 
     try {
@@ -492,12 +501,12 @@ const ServicesPage = () => {
       {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-black/50 p-0 sm:items-center sm:justify-center sm:p-4">
-          <div className="h-[100dvh] max-h-[100dvh] w-full max-w-2xl overflow-y-auto bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-lg">
+          <div ref={serviceDialogRef} role="dialog" aria-modal="true" aria-labelledby="service-dialog-title" tabIndex={-1} className="h-[100dvh] max-h-[100dvh] w-full max-w-2xl overflow-y-auto bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-lg">
             <div className="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white">
-              <h2 className="text-2xl font-bold text-gray-900">
+              <h2 id="service-dialog-title" className="text-2xl font-bold text-gray-900">
                 {editingService ? 'Edit Service' : 'Add New Service'}
               </h2>
-              <button onClick={closeModal} className="text-gray-500 hover:text-gray-700">
+              <button type="button" onClick={closeModal} aria-label="Close service form" className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700">
                 <X className="w-6 h-6" />
               </button>
             </div>
@@ -631,6 +640,27 @@ const ServicesPage = () => {
 
                 {/* Checkboxes */}
                 <div className="col-span-2 space-y-2">
+                  <div className="mb-4">
+                    <label htmlFor="service-booking-policy" className="mb-1 block text-sm font-medium text-gray-700">
+                      Online booking policy override
+                    </label>
+                    <select
+                      id="service-booking-policy"
+                      value={formData.bookingPolicyOverride}
+                      onChange={(event) => setFormData({
+                        ...formData,
+                        bookingPolicyOverride: event.target.value as ServiceFormData['bookingPolicyOverride'],
+                      })}
+                      className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3"
+                    >
+                      <option value="">Use clinic default</option>
+                      <option value="INSTANT_CONFIRMATION">Instant confirmation</option>
+                      <option value="CLINIC_APPROVAL">Clinic approval required</option>
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Leave this at the clinic default unless this service needs a different approval flow.
+                    </p>
+                  </div>
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"

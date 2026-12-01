@@ -164,7 +164,7 @@ const PatientsPage = () => {
   }
 
   return (
-    <div className="h-full w-full flex flex-col bg-gray-50 pb-20 lg:pb-0">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto bg-gray-50 pb-20 lg:overflow-hidden lg:pb-0">
       {/* Header */}
       <div className="px-4 pt-6 pb-4 shrink-0 sm:px-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Patients</h1>
@@ -254,7 +254,7 @@ const PatientsPage = () => {
         </div>
       ) : (
         <>
-        <div className="flex-1 overflow-y-auto border-t border-gray-200 bg-white shadow lg:hidden">
+        <div className="border-t border-gray-200 bg-white shadow lg:hidden">
           <ul className="divide-y divide-gray-200">
             {filteredPatients.map((patient) => (
               <li key={patient.id} className="p-4">

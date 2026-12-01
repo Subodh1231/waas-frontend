@@ -2,29 +2,33 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
-    <!-- SEO Meta Tags -->
+    <!-- SEO Meta Tags (kept in sync per route by src/components/RouteMetadata.tsx) -->
     <title>Bookzi | Digital Front Desk for Clinics</title>
-    <meta name="description" content="Bookzi helps clinics manage online, phone, and walk-in appointments, patient history, email reminders, invoices, feedback, and QR-based booking." />
-    <meta name="keywords" content="clinic booking page, clinic appointment booking, clinic QR code booking, appointment management, patient booking page" />
+    <meta name="description" content="Bookzi helps independent clinics manage appointments, patient visits, prescriptions and billing in one simple place, with an online booking page patients can use from a link or QR code." />
+    <meta name="keywords" content="clinic management software, clinic appointment booking, clinic QR code booking, patient records, clinic invoicing, prescriptions" />
     <meta name="author" content="Bookzi" />
     <link rel="canonical" href="https://bookzi.in/" />
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bookzi" />
     <meta property="og:url" content="https://bookzi.in/" />
     <meta property="og:title" content="Bookzi | Digital Front Desk for Clinics" />
-    <meta property="og:description" content="Bookzi helps clinics manage appointments, patient history, email reminders, invoices, and feedback through a clinic booking page and QR code." />
+    <meta property="og:description" content="Appointments, patient visits, prescriptions and billing in one simple place, with an online booking page for your patients." />
     <meta property="og:image" content="https://bookzi.in/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Bookzi: Digital Front Desk for Clinics" />
     
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://bookzi.in/" />
-    <meta property="twitter:title" content="Bookzi | Digital Front Desk for Clinics" />
-    <meta property="twitter:description" content="Bookzi helps clinics manage appointments, patient history, email reminders, invoices, and feedback through a clinic booking page and QR code." />
-    <meta property="twitter:image" content="https://bookzi.in/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://bookzi.in/" />
+    <meta name="twitter:title" content="Bookzi | Digital Front Desk for Clinics" />
+    <meta name="twitter:description" content="Appointments, patient visits, prescriptions and billing in one simple place, with an online booking page for your patients." />
+    <meta name="twitter:image" content="https://bookzi.in/og-image.png" />
     
     <!-- Additional Meta -->
     <meta name="robots" content="index, follow" />
@@ -32,7 +36,15 @@
     <meta name="theme-color" content="#2563eb" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <noscript>
+        <main style="max-width:40rem;margin:3rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.6;color:#111827">
+          <h1>Bookzi: Digital Front Desk for Clinics</h1>
+          <p>Bookzi helps independent clinics manage appointments, patient visits, prescriptions and billing in one simple place, and gives patients an online booking page they can open from a link or QR code.</p>
+          <p>Bookzi needs JavaScript enabled in your browser. Questions? Email <a href="mailto:admin@bookzi.in">admin@bookzi.in</a>.</p>
+        </main>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

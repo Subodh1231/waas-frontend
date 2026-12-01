@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { X, Plus, Trash2, Clock, Calendar } from 'lucide-react';
 import type {
   CreateAvailabilityRequest,
@@ -155,11 +156,14 @@ export default function ProviderAvailabilityModal({
     setDaySchedules(newSchedules);
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(isOpen, dialogRef, onClose);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-0 sm:p-4">
-      <div className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Provider availability" tabIndex={-1} className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b p-4 sm:p-6">
           <div>
@@ -172,6 +176,7 @@ export default function ProviderAvailabilityModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close provider availability"
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-gray-400 hover:text-gray-600"
           >
             <X className="h-6 w-6" />

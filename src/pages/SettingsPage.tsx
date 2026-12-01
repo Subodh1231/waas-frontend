@@ -2,7 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { Settings, Building2, Clock, DollarSign, Bell, CreditCard, FileText, Globe, Users, QrCode, User } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Link, useSearchParams } from 'react-router-dom';
-import api, { getApiErrorMessage, getBookingAttributionLink, getClinicReadiness, type ClinicReadiness } from '../lib/api';
+import api, {
+  getApiErrorMessage,
+  getBookingAttributionLink,
+  getBookingPolicySettings,
+  getClinicReadiness,
+  updateBookingPolicySettings,
+  type BookingPolicySettings,
+  type ClinicReadiness,
+} from '../lib/api';
 import WhatsAppSettingsTab from '../components/WhatsAppSettingsTab';
 import StaffManagementTab from '../components/StaffManagementTab';
 import BookingPosterTools from '../components/BookingPosterTools';
@@ -112,6 +120,14 @@ const SettingsPage = () => {
   const [passwordResetLoading, setPasswordResetLoading] = useState(false);
   const [passwordResetMessage, setPasswordResetMessage] = useState('');
   const [passwordResetError, setPasswordResetError] = useState('');
+  const [bookingPolicy, setBookingPolicy] = useState<BookingPolicySettings>({
+    defaultMode: 'INSTANT_CONFIRMATION',
+    requestExpiryHours: 24,
+    minimumLeadTimeHours: 2,
+  });
+  const [bookingPolicyLoading, setBookingPolicyLoading] = useState(false);
+  const [bookingPolicySaving, setBookingPolicySaving] = useState(false);
+  const [bookingPolicyError, setBookingPolicyError] = useState('');
   
   // Form states
   const [profileData, setProfileData] = useState({
@@ -210,7 +226,7 @@ const SettingsPage = () => {
 
   useEffect(() => {
     const section = searchParams.get('section');
-    const supportedSections = ['profile', 'account', 'booking-page', 'language', 'staff', 'team', 'whatsapp', 'reminders', 'payment', 'documents'];
+    const supportedSections = ['profile', 'account', 'booking-page', 'booking-reliability', 'language', 'staff', 'team', 'whatsapp', 'reminders', 'payment', 'documents'];
     if (section && supportedSections.includes(section)) {
       setActiveSection(section);
     }
@@ -329,6 +345,40 @@ const SettingsPage = () => {
       void fetchReadiness();
     }
   }, [activeSection, fetchReadiness]);
+
+  useEffect(() => {
+    if (activeSection !== 'booking-reliability') return;
+    let active = true;
+    setBookingPolicyLoading(true);
+    setBookingPolicyError('');
+    getBookingPolicySettings()
+      .then((settings) => {
+        if (active) setBookingPolicy(settings);
+      })
+      .catch((error: unknown) => {
+        if (active) setBookingPolicyError(getApiErrorMessage(error, 'Could not load booking policy settings.'));
+      })
+      .finally(() => {
+        if (active) setBookingPolicyLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeSection]);
+
+  const saveBookingPolicy = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBookingPolicySaving(true);
+    setBookingPolicyError('');
+    try {
+      setBookingPolicy(await updateBookingPolicySettings(bookingPolicy));
+      showToast('Booking policy saved', 'success');
+    } catch (error: unknown) {
+      setBookingPolicyError(getApiErrorMessage(error, 'Could not save booking policy settings.'));
+    } finally {
+      setBookingPolicySaving(false);
+    }
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -462,7 +512,7 @@ const SettingsPage = () => {
                 }`}
               >
                 <Building2 className="w-5 h-5" />
-                <span>Clinic Profile</span>
+                <span>Clinic profile</span>
               </button>
 
               <button
@@ -487,7 +537,20 @@ const SettingsPage = () => {
                 }`}
               >
                 <QrCode className="w-5 h-5" />
-                <span>Booking Page</span>
+                <span>Booking page &amp; QR code</span>
+              </button>
+
+              <button
+                onClick={() => setActiveSection('booking-reliability')}
+                aria-current={activeSection === 'booking-reliability' ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === 'booking-reliability'
+                    ? 'bg-blue-50 text-blue-700 font-medium'
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <Clock className="w-5 h-5" />
+                <span>Booking policy</span>
               </button>
               
               <button
@@ -499,7 +562,7 @@ const SettingsPage = () => {
                 }`}
               >
                 <Globe className="w-5 h-5" />
-                <span>Language & AI</span>
+                <span>Language &amp; AI <span className="ml-1 text-xs font-normal text-gray-500">(not yet live)</span></span>
               </button>
               
               <button
@@ -536,7 +599,7 @@ const SettingsPage = () => {
                 }`}
               >
                 <Settings className="w-5 h-5" />
-                <span>WhatsApp</span>
+                <span>WhatsApp <span className="ml-1 text-xs font-normal text-gray-500">(not yet live)</span></span>
               </button>
               
               <button
@@ -560,7 +623,7 @@ const SettingsPage = () => {
                 }`}
               >
                 <CreditCard className="w-5 h-5" />
-                <span>Payment</span>
+                <span>Payment <span className="ml-1 text-xs font-normal text-gray-500">(not yet live)</span></span>
               </button>
 
               <button
@@ -573,7 +636,7 @@ const SettingsPage = () => {
                 }`}
               >
                 <FileText className="w-5 h-5" />
-                <span>Document Branding</span>
+                <span>Document branding</span>
               </button>
             </nav>
           </div>
@@ -586,7 +649,7 @@ const SettingsPage = () => {
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center gap-3 mb-6">
                 <Building2 className="w-6 h-6 text-blue-600" />
-                <h2 className="text-2xl font-bold text-gray-900">Clinic Profile</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Clinic profile</h2>
               </div>
               
               <form onSubmit={saveProfile} className="space-y-6">
@@ -782,7 +845,7 @@ const SettingsPage = () => {
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center gap-3 mb-6">
                 <QrCode className="w-6 h-6 text-blue-600" />
-                <h2 className="text-2xl font-bold text-gray-900">Patient Booking Page</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Patient booking page</h2>
               </div>
 
               {readinessLoading ? (
@@ -898,13 +961,100 @@ const SettingsPage = () => {
             </div>
           )}
 
+          {activeSection === 'booking-reliability' && (
+            <div className="rounded-lg bg-white p-6 shadow">
+              <div className="mb-6 flex items-center gap-3">
+                <Clock className="h-6 w-6 text-blue-600" />
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">Online booking policy</h2>
+                  <p className="mt-1 text-sm text-gray-600">Choose whether public bookings are confirmed immediately or reviewed by your clinic.</p>
+                </div>
+              </div>
+              {bookingPolicyLoading ? (
+                <p role="status" className="text-gray-600">Loading booking policy...</p>
+              ) : (
+                <form onSubmit={saveBookingPolicy} className="max-w-2xl space-y-5">
+                  <div>
+                    <label htmlFor="default-booking-policy" className="mb-1 block text-sm font-medium text-gray-700">
+                      Default policy
+                    </label>
+                    <select
+                      id="default-booking-policy"
+                      value={bookingPolicy.defaultMode}
+                      onChange={(event) => setBookingPolicy({
+                        ...bookingPolicy,
+                        defaultMode: event.target.value as BookingPolicySettings['defaultMode'],
+                      })}
+                      className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3"
+                    >
+                      <option value="INSTANT_CONFIRMATION">Instant confirmation</option>
+                      <option value="CLINIC_APPROVAL">Clinic approval required</option>
+                    </select>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Individual services can override this default from Services. Approval requests do not reserve the selected appointment time.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="request-expiry-hours" className="mb-1 block text-sm font-medium text-gray-700">
+                        Request expiry (hours)
+                      </label>
+                      <input
+                        id="request-expiry-hours"
+                        type="number"
+                        min={1}
+                        max={168}
+                        required
+                        value={bookingPolicy.requestExpiryHours}
+                        onChange={(event) => setBookingPolicy({
+                          ...bookingPolicy,
+                          requestExpiryHours: Number(event.target.value),
+                        })}
+                        className="min-h-11 w-full rounded-lg border border-gray-300 px-3"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="minimum-booking-lead-hours" className="mb-1 block text-sm font-medium text-gray-700">
+                        Minimum lead time (hours)
+                      </label>
+                      <input
+                        id="minimum-booking-lead-hours"
+                        type="number"
+                        min={1}
+                        max={168}
+                        required
+                        value={bookingPolicy.minimumLeadTimeHours}
+                        onChange={(event) => setBookingPolicy({
+                          ...bookingPolicy,
+                          minimumLeadTimeHours: Number(event.target.value),
+                        })}
+                        className="min-h-11 w-full rounded-lg border border-gray-300 px-3"
+                      />
+                    </div>
+                  </div>
+                  {bookingPolicyError && <p role="alert" className="text-sm text-red-700">{bookingPolicyError}</p>}
+                  <button
+                    type="submit"
+                    disabled={bookingPolicySaving}
+                    className="min-h-11 rounded-lg bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {bookingPolicySaving ? 'Saving...' : 'Save booking policy'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
           {/* Language & AI Section */}
           {activeSection === 'language' && (
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center gap-3 mb-6">
                 <Globe className="w-6 h-6 text-blue-600" />
-                <h2 className="text-2xl font-bold text-gray-900">Language & AI Settings</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Language &amp; AI settings</h2>
               </div>
+              <p className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+                <strong>Not yet available:</strong> Bookzi does not currently send AI replies to patients. These preferences are saved for a future release.
+              </p>
               
               <form onSubmit={saveLanguage} className="space-y-6">
                 <div>
@@ -1014,13 +1164,13 @@ const SettingsPage = () => {
             <div className="bg-white rounded-lg shadow p-6">
               <div className="flex items-center gap-3 mb-6">
                 <CreditCard className="w-6 h-6 text-blue-600" />
-                <h2 className="text-2xl font-bold text-gray-900">Payment Settings</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Payment settings</h2>
               </div>
               
               <form onSubmit={savePayment} className="space-y-6">
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
                   <p className="text-sm text-blue-800">
-                    <strong>Note:</strong> Payment integration is coming soon. Configure your Razorpay keys for future use.
+                    <strong>Not yet available:</strong> Bookzi does not collect payments online. Invoices record how a patient paid, and these keys are not used yet.
                   </p>
                 </div>
 

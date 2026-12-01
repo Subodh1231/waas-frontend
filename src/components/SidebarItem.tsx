@@ -17,12 +17,13 @@ const SidebarItem: React.FC<SidebarItemProps> = ({ label, to, active, onClick })
   // If onClick is provided, render as a button (for logout)
   if (onClick) {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        className={`${className} cursor-pointer`}
+        className={`${className} w-full text-left`}
       >
         {label}
-      </div>
+      </button>
     );
   }
 

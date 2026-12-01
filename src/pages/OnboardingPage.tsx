@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import EmailVerificationModal from '../components/EmailVerificationModal';
 import { isAuthenticated } from '../lib/auth';
 
@@ -107,110 +107,131 @@ const OnboardingPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo/Brand */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-xl mb-4">
-            <span className="text-2xl font-bold text-white">B</span>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900">Welcome to Bookzi</h1>
-          <p className="text-gray-600 mt-2">Create your clinic account in seconds</p>
+          <Link to="/" aria-label="Bookzi home" className="mb-4 inline-flex items-center gap-2">
+            <img src="/favicon.svg" alt="" width="44" height="44" className="h-11 w-11" />
+            <span className="text-2xl font-bold text-gray-900">Bookzi</span>
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-900">Create your clinic account</h1>
+          <p className="text-gray-600 mt-2">
+            Verify your email, then finish setup from your dashboard checklist at your own pace.
+          </p>
         </div>
 
         {/* Registration Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8">
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">{error}</p>
+            <div role="alert" className="alert-error mb-6">
+              {error}
             </div>
           )}
 
-          <div className="space-y-4">
+          <form
+            className="space-y-4"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSendOTP();
+            }}
+          >
             {/* Clinic Name */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Clinic Name *
+              <label htmlFor="clinic-name" className="field-label">
+                Clinic name
               </label>
               <input
+                id="clinic-name"
                 type="text"
                 value={data.name}
                 onChange={(e) => updateClinic({ name: e.target.value })}
                 placeholder="e.g., Dr. Sharma's Clinic"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                autoComplete="organization"
+                required
+                className="field-input"
               />
             </div>
 
             {/* Email */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address *
+              <label htmlFor="clinic-email" className="field-label">
+                Email address
               </label>
               <input
+                id="clinic-email"
                 type="email"
                 value={data.email}
                 onChange={(e) => updateClinic({ email: e.target.value })}
                 placeholder="your@email.com"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                autoComplete="email"
+                required
+                className="field-input"
               />
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Password *
+              <label htmlFor="clinic-password" className="field-label">
+                Password
               </label>
               <input
+                id="clinic-password"
                 type="password"
                 value={data.password}
                 onChange={(e) => updateClinic({ password: e.target.value })}
                 placeholder="At least 6 characters"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                autoComplete="new-password"
+                required
+                className="field-input"
               />
             </div>
 
             {/* Confirm Password */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Confirm Password *
+              <label htmlFor="clinic-confirm-password" className="field-label">
+                Confirm password
               </label>
               <input
+                id="clinic-confirm-password"
                 type="password"
                 value={data.confirmPassword}
                 onChange={(e) => updateClinic({ confirmPassword: e.target.value })}
                 placeholder="Re-enter your password"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                autoComplete="new-password"
+                required
+                className="field-input"
               />
             </div>
 
             {/* Submit Button */}
             <button
-              onClick={handleSendOTP}
+              type="submit"
               disabled={isSendingOTP}
-              className={`w-full py-3 rounded-lg font-semibold text-white transition-colors ${
-                isSendingOTP
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700'
-              }`}
+              className="btn-primary w-full py-3 text-base"
             >
-              {isSendingOTP ? 'Sending Code...' : 'Continue'}
+              {isSendingOTP ? 'Sending code...' : 'Continue'}
             </button>
 
-            <p className="text-xs text-gray-500 text-center mt-4">
-              By continuing, you'll receive a verification code via email
+            <p className="text-xs text-gray-600 text-center">
+              We'll email you a verification code. See our{' '}
+              <Link to="/terms" className="font-medium text-blue-700 underline underline-offset-2">Terms of Service</Link>{' '}
+              and{' '}
+              <Link to="/privacy-policy" className="font-medium text-blue-700 underline underline-offset-2">Privacy Policy</Link>.
             </p>
-          </div>
+          </form>
 
           {/* Login Link */}
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Already have an account?{' '}
-              <button
-                onClick={() => navigate('/login')}
-                className="text-blue-600 hover:text-blue-700 font-semibold"
+              <Link
+                to="/login"
+                className="font-semibold text-blue-700 hover:text-blue-900"
               >
-                Sign In
-              </button>
+                Sign in
+              </Link>
             </p>
           </div>
         </div>
@@ -223,7 +244,7 @@ const OnboardingPage = () => {
         email={data.email}
         onVerified={handleVerified}
       />
-    </div>
+    </main>
   );
 };
 

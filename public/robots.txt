@@ -1,0 +1,21 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /patients
+Disallow: /services
+Disallow: /appointments
+Disallow: /booking-requests
+Disallow: /booking-insights
+Disallow: /clinical
+Disallow: /invoices
+Disallow: /feedback
+Disallow: /settings
+Disallow: /platform
+Disallow: /login
+Disallow: /onboarding
+Disallow: /reset-password
+Disallow: /accept-invitation
+Disallow: /r
+Disallow: /f/
+
+Sitemap: https://bookzi.in/sitemap.xml

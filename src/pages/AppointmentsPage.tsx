@@ -1,10 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addDays, addMonths, parseISO, subMonths, startOfWeek, endOfWeek, isToday } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Star } from 'lucide-react';
-import api, { getAppointmentFeedback, getApiErrorMessage, type AppointmentFeedbackView } from '../lib/api';
+import api, {
+  getAppointmentFeedback,
+  getAppointmentReliabilityEvents,
+  getApiErrorMessage,
+  updateAppointmentAttendance,
+  type AppointmentFeedbackView,
+  type BookingReliabilityEvent,
+} from '../lib/api';
 import AddAppointmentModal from '../components/AddAppointmentModal';
 import { hasClinicRole } from '../lib/auth';
+import { appointmentStatus as describeAppointmentStatus, badgeClass } from '../lib/status';
 import { clinicalFeatureEnabled, startOrResumeClinicalVisit } from '../lib/clinical';
 
 interface Booking {
@@ -29,10 +38,14 @@ interface Booking {
 
 type ViewMode = 'calendar' | 'list';
 type CalendarMode = 'week' | 'month';
-type StatusFilter = 'ALL' | 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+type StatusFilter = 'ALL' | 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
+
+const getAppointmentStatus = (booking: Booking) =>
+  (booking.appointmentStatus || booking.status || 'UNKNOWN').toUpperCase();
 
 const AppointmentsPage = () => {
   const canManageAppointments = hasClinicRole('ADMIN') || hasClinicRole('RECEPTIONIST');
+  const canRecordAttendance = canManageAppointments || hasClinicRole('DOCTOR');
   const canCreateAppointments = canManageAppointments || hasClinicRole('DOCTOR');
   const [searchParams, setSearchParams] = useSearchParams();
   const [appointmentPatientId, setAppointmentPatientId] = useState<string | undefined>();
@@ -50,7 +63,12 @@ const AppointmentsPage = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<string>('all');
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const cancelDialogRef = useRef<HTMLDivElement>(null);
   const [cancelReason, setCancelReason] = useState('');
+  useDialogBehavior(showCancelModal && selectedBooking !== null, cancelDialogRef, () => {
+    setShowCancelModal(false);
+    setCancelReason('');
+  });
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
@@ -237,12 +255,14 @@ const AppointmentsPage = () => {
       .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime());
     const visibleBookings = mobileStatusFilter === 'ALL'
       ? selectedDateBookings
-      : selectedDateBookings.filter((booking) => booking.status === mobileStatusFilter);
+      : selectedDateBookings.filter((booking) => getAppointmentStatus(booking) === mobileStatusFilter);
     const statusFilters: { value: StatusFilter; label: string }[] = [
       { value: 'ALL', label: 'All' },
       { value: 'PENDING', label: 'Pending' },
       { value: 'CONFIRMED', label: 'Confirmed' },
+      { value: 'CHECKED_IN', label: 'Checked in' },
       { value: 'COMPLETED', label: 'Completed' },
+      { value: 'NO_SHOW', label: 'No-show' },
       { value: 'CANCELLED', label: 'Cancelled' },
     ];
     const setMobileDate = (date: Date) => {
@@ -337,7 +357,7 @@ const AppointmentsPage = () => {
             {statusFilters.map((filter) => {
               const count = filter.value === 'ALL'
                 ? selectedDateBookings.length
-                : selectedDateBookings.filter((booking) => booking.status === filter.value).length;
+                : selectedDateBookings.filter((booking) => getAppointmentStatus(booking) === filter.value).length;
               const isSelected = mobileStatusFilter === filter.value;
               return (
                 <button
@@ -364,14 +384,14 @@ const AppointmentsPage = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedBooking(booking)}
-                    aria-label={`${appointmentTime}, ${booking.customerName || 'Patient'}, ${booking.status}. View details`}
+                    aria-label={`${appointmentTime}, ${booking.customerName || 'Patient'}, ${getAppointmentStatus(booking)}. View details`}
                     className="flex min-h-[76px] w-full items-center gap-3 px-3 py-3 text-left hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
                   >
                     <span className="w-[4.5rem] shrink-0 text-sm font-semibold text-gray-900">{appointmentTime}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-semibold text-gray-900">{booking.customerName || 'Patient'}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${booking.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' : booking.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' : booking.status === 'CANCELLED' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}`}>{booking.status}</span>
+                        <span className={badgeClass(describeAppointmentStatus(getAppointmentStatus(booking)).tone)}>{describeAppointmentStatus(getAppointmentStatus(booking)).label}</span>
                       </span>
                       <span className="mt-1 block truncate text-sm text-gray-600">{booking.serviceName}</span>
                       {providerName && <span className="block truncate text-xs text-gray-500">{providerName}</span>}
@@ -594,6 +614,7 @@ const AppointmentsPage = () => {
                     {dayBookings.length > 0 && (
                       <div className="space-y-1">
                         {dayBookings.slice(0, 3).map((booking) => {
+                          const status = getAppointmentStatus(booking);
                           // Determine color based on source
                           let bgColor = 'bg-gray-100 text-gray-800';
                           if (booking.source === 'MANUAL') {
@@ -604,10 +625,11 @@ const AppointmentsPage = () => {
                             bgColor = 'bg-purple-100 text-purple-800';
                           } else {
                             // Fallback to status-based coloring if no source
-                            if (booking.status === 'CONFIRMED') bgColor = 'bg-green-100 text-green-800';
-                            else if (booking.status === 'PENDING') bgColor = 'bg-yellow-100 text-yellow-800';
-                            else if (booking.status === 'CANCELLED') bgColor = 'bg-red-100 text-red-800';
-                            else if (booking.status === 'COMPLETED') bgColor = 'bg-gray-100 text-gray-800';
+                            if (status === 'CONFIRMED') bgColor = 'bg-green-100 text-green-800';
+                            else if (status === 'CHECKED_IN') bgColor = 'bg-blue-100 text-blue-800';
+                            else if (status === 'PENDING') bgColor = 'bg-yellow-100 text-yellow-800';
+                            else if (status === 'CANCELLED' || status === 'NO_SHOW') bgColor = 'bg-red-100 text-red-800';
+                            else if (status === 'COMPLETED') bgColor = 'bg-gray-100 text-gray-800';
                           }
 
                           return (
@@ -654,34 +676,31 @@ const AppointmentsPage = () => {
             
             {filteredBookingsByDate[format(selectedDate, 'yyyy-MM-dd')]?.length > 0 ? (
               <div className="space-y-2 max-h-60 overflow-y-auto">
-                {filteredBookingsByDate[format(selectedDate, 'yyyy-MM-dd')].map((booking) => (
-                  <div
-                    key={booking.id}
-                    onClick={() => setSelectedBooking(booking)}
-                    className="bg-white p-3 rounded border hover:border-blue-400 cursor-pointer"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="font-semibold text-gray-800">
-                          {format(new Date(booking.dateTime), 'HH:mm')} - {booking.customerName}
-                        </p>
-                        <p className="text-sm text-gray-600">{booking.serviceName}</p>
-                        {booking.structuredData?.doctorName && (
-                          <p className="text-xs text-gray-500">Dr. {booking.structuredData.doctorName}</p>
-                        )}
+                {filteredBookingsByDate[format(selectedDate, 'yyyy-MM-dd')].map((booking) => {
+                  const status = getAppointmentStatus(booking);
+                  return (
+                    <div
+                      key={booking.id}
+                      onClick={() => setSelectedBooking(booking)}
+                      className="bg-white p-3 rounded border hover:border-blue-400 cursor-pointer"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold text-gray-800">
+                            {format(new Date(booking.dateTime), 'HH:mm')} - {booking.customerName}
+                          </p>
+                          <p className="text-sm text-gray-600">{booking.serviceName}</p>
+                          {booking.structuredData?.doctorName && (
+                            <p className="text-xs text-gray-500">Dr. {booking.structuredData.doctorName}</p>
+                          )}
+                        </div>
+                        <span className={badgeClass(describeAppointmentStatus(status).tone)}>
+                          {describeAppointmentStatus(status).label}
+                        </span>
                       </div>
-                      <span className={`
-                        px-2 py-1 text-xs font-medium rounded
-                        ${booking.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' : ''}
-                        ${booking.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' : ''}
-                        ${booking.status === 'CANCELLED' ? 'bg-red-100 text-red-800' : ''}
-                        ${booking.status === 'COMPLETED' ? 'bg-gray-100 text-gray-800' : ''}
-                      `}>
-                        {booking.status}
-                      </span>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="text-gray-500 text-center py-4">No appointments on this date</p>
@@ -698,12 +717,12 @@ const AppointmentsPage = () => {
     
     const todayBookings = filteredBookings.filter(b => {
       const bookingDate = new Date(b.dateTime);
-      return isToday(bookingDate) && b.status !== 'CANCELLED';
+      return isToday(bookingDate) && !['CANCELLED', 'NO_SHOW'].includes(getAppointmentStatus(b));
     });
 
     const upcomingBookings = filteredBookings.filter(b => {
       const bookingDate = new Date(b.dateTime);
-      return bookingDate > new Date() && !isToday(bookingDate) && b.status !== 'CANCELLED';
+      return bookingDate > new Date() && !isToday(bookingDate) && !['CANCELLED', 'NO_SHOW'].includes(getAppointmentStatus(b));
     });
 
     const pastBookings = filteredBookings.filter(b => {
@@ -922,19 +941,22 @@ const AppointmentsPage = () => {
           onClose={() => setSelectedBooking(null)}
           onUpdateStatus={updateBookingStatus}
           onCancel={handleCancelClick}
-          readOnly={!canManageAppointments}
-          showClinicalAction={clinicalFeatureEnabled
-            && hasClinicRole('DOCTOR')
-            && !hasClinicRole('RECEPTIONIST')}
+            onAttendanceUpdated={fetchBookings}
+            readOnly={!canManageAppointments}
+            canRecordAttendance={canRecordAttendance}
+            canCorrectAttendance={hasClinicRole('ADMIN')}
+            showClinicalAction={clinicalFeatureEnabled
+              && hasClinicRole('DOCTOR')
+              && !hasClinicRole('RECEPTIONIST')}
         />
       )}
 
       {/* Cancel Reason Modal */}
       {showCancelModal && selectedBooking && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+          <div ref={cancelDialogRef} role="dialog" aria-modal="true" aria-labelledby="cancel-appointment-title" tabIndex={-1} className="bg-white rounded-lg shadow-xl max-w-md w-full">
             <div className="px-6 py-4 border-b">
-              <h2 className="text-xl font-semibold text-gray-800">Cancel Appointment</h2>
+              <h2 id="cancel-appointment-title" className="text-xl font-semibold text-gray-800">Cancel Appointment</h2>
             </div>
             <div className="p-6 space-y-4">
               <div>
@@ -942,10 +964,11 @@ const AppointmentsPage = () => {
                 <p className="text-sm text-gray-600">Date: <span className="font-semibold">{format(new Date(selectedBooking.dateTime), 'MMM d, yyyy • h:mm a')}</span></p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="cancel-reason" className="block text-sm font-medium text-gray-700 mb-2">
                   Reason for Cancellation <span className="text-red-600">*</span>
                 </label>
                 <textarea
+                  id="cancel-reason"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1047,14 +1070,8 @@ const BookingRow = ({ booking, onSelect }: { booking: Booking; onSelect: () => v
             <p className="font-semibold text-gray-800">
               {format(new Date(booking.dateTime), 'MMM d, yyyy • h:mm a')}
             </p>
-            <span className={`
-              px-2 py-1 text-xs font-medium rounded
-              ${booking.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' : ''}
-              ${booking.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' : ''}
-              ${booking.status === 'CANCELLED' ? 'bg-red-100 text-red-800' : ''}
-              ${booking.status === 'COMPLETED' ? 'bg-gray-100 text-gray-800' : ''}
-            `}>
-              {booking.status}
+            <span className={badgeClass(describeAppointmentStatus(getAppointmentStatus(booking)).tone)}>
+              {describeAppointmentStatus(getAppointmentStatus(booking)).label}
             </span>
             {getSourceBadge(booking.source)}
             {booking.paymentStatus && (
@@ -1089,20 +1106,30 @@ const BookingDetailModal = ({
   onClose,
   onUpdateStatus,
   onCancel,
+  onAttendanceUpdated,
   readOnly,
+  canRecordAttendance,
+  canCorrectAttendance,
   showClinicalAction
 }: {
   booking: Booking;
   onClose: () => void;
   onUpdateStatus: (id: string, status: string) => void;
   onCancel: (id: string) => void;
+  onAttendanceUpdated: () => Promise<void>;
   readOnly: boolean;
+  canRecordAttendance: boolean;
+  canCorrectAttendance: boolean;
   showClinicalAction: boolean;
 }) => {
   const navigate = useNavigate();
-  const isCompleted = booking.status === 'COMPLETED' || booking.appointmentStatus === 'COMPLETED';
-  const isCancelled = booking.status === 'CANCELLED' || booking.appointmentStatus === 'CANCELLED'
-    || booking.status === 'NO_SHOW' || booking.appointmentStatus === 'NO_SHOW';
+  const appointmentStatus = getAppointmentStatus(booking);
+  const isCompleted = appointmentStatus === 'COMPLETED';
+  const isCancelled = appointmentStatus === 'CANCELLED' || appointmentStatus === 'NO_SHOW';
+  const canCheckIn = appointmentStatus === 'CONFIRMED';
+  const canComplete = appointmentStatus === 'CONFIRMED' || appointmentStatus === 'CHECKED_IN';
+  const canMarkNoShow = appointmentStatus === 'CONFIRMED'
+    && new Date(booking.dateTime).getTime() <= Date.now();
   const [existingInvoiceId, setExistingInvoiceId] = useState<string | null>(null);
   const [editingPayment, setEditingPayment] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState(booking.paymentStatus || 'PENDING');
@@ -1112,6 +1139,62 @@ const BookingDetailModal = ({
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [startingClinicalVisit, setStartingClinicalVisit] = useState(false);
   const [clinicalError, setClinicalError] = useState('');
+  const [reliabilityEvents, setReliabilityEvents] = useState<BookingReliabilityEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState('');
+  const [attendanceBusy, setAttendanceBusy] = useState(false);
+  const [attendanceError, setAttendanceError] = useState('');
+  const [showCorrection, setShowCorrection] = useState(false);
+  const [correctionTargetStatus, setCorrectionTargetStatus] = useState('CONFIRMED');
+  const [correctionReason, setCorrectionReason] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setEventsLoading(true);
+    setEventsError('');
+    getAppointmentReliabilityEvents(booking.id)
+      .then((events) => {
+        if (active) setReliabilityEvents(events);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setEventsError(getApiErrorMessage(requestError, 'Could not load attendance history.'));
+      })
+      .finally(() => {
+        if (active) setEventsLoading(false);
+      });
+    return () => { active = false; };
+  }, [booking.id]);
+
+  const recordAttendance = async (
+    action: 'CHECK_IN' | 'COMPLETE' | 'NO_SHOW' | 'CORRECT',
+    options?: { targetStatus?: string; reason?: string }
+  ) => {
+    setAttendanceBusy(true);
+    setAttendanceError('');
+    try {
+      await updateAppointmentAttendance(booking.id, action, options);
+    } catch (requestError: unknown) {
+      setAttendanceError(getApiErrorMessage(requestError, 'Could not update attendance.'));
+      setAttendanceBusy(false);
+      return;
+    }
+
+    setShowCorrection(false);
+    setCorrectionReason('');
+    try {
+      await onAttendanceUpdated();
+    } catch (requestError: unknown) {
+      setAttendanceError(getApiErrorMessage(requestError, 'Attendance was updated, but appointments could not be refreshed.'));
+    }
+    try {
+      setReliabilityEvents(await getAppointmentReliabilityEvents(booking.id));
+      setEventsError('');
+    } catch (requestError: unknown) {
+      setEventsError(getApiErrorMessage(requestError, 'Attendance was updated, but history could not be refreshed.'));
+    } finally {
+      setAttendanceBusy(false);
+    }
+  };
 
   const openClinicalVisit = async () => {
     setStartingClinicalVisit(true);
@@ -1160,6 +1243,9 @@ const BookingDetailModal = ({
     return () => { active = false; };
   }, [booking.id, isCompleted, readOnly]);
 
+  const detailDialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(true, detailDialogRef, onClose);
+
   const handleUpdatePayment = async () => {
     try {
       const response = await api.patch(`/api/appointments/${booking.id}/payment`, {
@@ -1182,10 +1268,10 @@ const BookingDetailModal = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-black/50 p-0 sm:items-center sm:justify-center sm:p-4">
-      <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-lg">
+      <div ref={detailDialogRef} role="dialog" aria-modal="true" aria-labelledby="appointment-details-title" tabIndex={-1} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-lg">
         {/* Modal Header */}
         <div className="sticky top-0 flex shrink-0 items-center justify-between border-b bg-white px-4 py-3 sm:px-6 sm:py-4">
-          <h2 className="text-xl font-semibold text-gray-800 sm:text-2xl">Appointment Details</h2>
+          <h2 id="appointment-details-title" className="text-xl font-semibold text-gray-800 sm:text-2xl">Appointment Details</h2>
           <button
             type="button"
             onClick={onClose}
@@ -1200,14 +1286,8 @@ const BookingDetailModal = ({
         <div className="flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
           {/* Status Badge */}
           <div>
-            <span className={`
-              px-3 py-1 text-sm font-medium rounded
-              ${booking.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' : ''}
-              ${booking.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' : ''}
-              ${booking.status === 'CANCELLED' ? 'bg-red-100 text-red-800' : ''}
-              ${booking.status === 'COMPLETED' ? 'bg-gray-100 text-gray-800' : ''}
-            `}>
-              {booking.status}
+            <span className={badgeClass(describeAppointmentStatus(appointmentStatus).tone)}>
+              {describeAppointmentStatus(appointmentStatus).label}
             </span>
           </div>
 
@@ -1256,6 +1336,32 @@ const BookingDetailModal = ({
               </p>
             </div>
           )}
+
+          <section className="border-t pt-4" aria-label="Attendance history">
+            <h3 className="text-sm font-semibold text-gray-800">Attendance history</h3>
+            {eventsLoading ? (
+              <p role="status" className="mt-2 text-sm text-gray-500">Loading history...</p>
+            ) : eventsError ? (
+              <p role="alert" className="mt-2 text-sm text-red-700">{eventsError}</p>
+            ) : reliabilityEvents.length === 0 ? (
+              <p className="mt-2 text-sm text-gray-500">No attendance changes recorded.</p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {reliabilityEvents.map((event) => (
+                  <li key={event.id} className="border-l-2 border-blue-200 pl-3">
+                    <p className="text-sm font-medium text-gray-800">
+                      {event.action.replace(/_/g, ' ')}
+                      {event.fromStatus && event.toStatus ? ` · ${event.fromStatus} → ${event.toStatus}` : ''}
+                    </p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {format(new Date(event.occurredAt), 'MMM d, yyyy • h:mm a')} · {event.actorType.toLowerCase()}
+                    </p>
+                    {event.reason && <p className="mt-1 text-sm text-gray-600">{event.reason}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
 
           {/* Phone Number */}
           {booking.structuredData?.phoneNumber && (
@@ -1403,7 +1509,7 @@ const BookingDetailModal = ({
               {existingInvoiceId ? 'View Invoice' : 'Generate Invoice'}
             </button>
           )}
-          {!readOnly && booking.status === 'PENDING' && (
+          {!readOnly && appointmentStatus === 'PENDING' && (
             <button
               onClick={() => onUpdateStatus(booking.id, 'CONFIRMED')}
               className="min-h-11 rounded bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700"
@@ -1411,15 +1517,102 @@ const BookingDetailModal = ({
               ✓ Confirm
             </button>
           )}
-          {!readOnly && booking.status === 'CONFIRMED' && (
+          {canRecordAttendance && canCheckIn && (
             <button
-              onClick={() => onUpdateStatus(booking.id, 'COMPLETED')}
-              className="min-h-11 rounded bg-gray-600 px-4 py-2 font-medium text-white hover:bg-gray-700"
+              type="button"
+              onClick={() => void recordAttendance('CHECK_IN')}
+              disabled={attendanceBusy}
+              className="min-h-11 rounded bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
             >
-              ✓ Mark Complete
+              {attendanceBusy ? 'Saving...' : 'Check in'}
             </button>
           )}
-          {!readOnly && (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+          {canRecordAttendance && canComplete && (
+            <button
+              type="button"
+              onClick={() => void recordAttendance('COMPLETE')}
+              disabled={attendanceBusy}
+              className="min-h-11 rounded bg-gray-700 px-4 py-2 font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+            >
+              Mark complete
+            </button>
+          )}
+          {canRecordAttendance && canMarkNoShow && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Mark this appointment as a no-show? The change will be recorded in the attendance history.')) {
+                  void recordAttendance('NO_SHOW');
+                }
+              }}
+              disabled={attendanceBusy}
+              className="min-h-11 rounded border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              Mark no-show
+            </button>
+          )}
+          {canCorrectAttendance && (
+            <div className="w-full border-t pt-3">
+              {!showCorrection ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCorrection(true)}
+                  className="min-h-11 rounded border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Correct attendance outcome
+                </button>
+              ) : (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!correctionReason.trim()) {
+                      setAttendanceError('A reason is required to correct an attendance outcome.');
+                      return;
+                    }
+                    void recordAttendance('CORRECT', {
+                      targetStatus: correctionTargetStatus,
+                      reason: correctionReason.trim(),
+                    });
+                  }}
+                  className="grid gap-3 sm:grid-cols-[1fr_2fr_auto]"
+                >
+                  <label className="text-sm font-medium text-gray-700">
+                    Correct to
+                    <select
+                      value={correctionTargetStatus}
+                      onChange={(event) => setCorrectionTargetStatus(event.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3"
+                    >
+                      <option value="CONFIRMED">Confirmed</option>
+                      <option value="CHECKED_IN">Checked in</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="NO_SHOW">No-show</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium text-gray-700">
+                    Reason (required)
+                    <input
+                      value={correctionReason}
+                      maxLength={1000}
+                      onChange={(event) => setCorrectionReason(event.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3"
+                    />
+                  </label>
+                  <div className="flex items-end gap-2">
+                    <button type="submit" disabled={attendanceBusy} className="min-h-11 rounded bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                      Save
+                    </button>
+                    <button type="button" onClick={() => setShowCorrection(false)} className="min-h-11 rounded border px-3 py-2 text-sm">
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+          {attendanceError && <p role="alert" className="w-full text-sm text-red-700">{attendanceError}</p>}
+          {!readOnly && (appointmentStatus === 'PENDING' || appointmentStatus === 'CONFIRMED') && (
             <button
               onClick={() => onCancel(booking.id)}
               className="min-h-11 rounded bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700"

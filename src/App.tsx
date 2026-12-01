@@ -6,6 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner';
 import ClinicRoleRoute from './routes/ClinicRoleRoute';
 import ClinicalFeatureRoute from './routes/ClinicalFeatureRoute';
 import PlatformAdminRoute from './routes/PlatformAdminRoute';
+import RouteMetadata from './components/RouteMetadata';
 
 // Lazy load pages for code splitting
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -24,6 +25,9 @@ const FeedbackPage = lazy(() => import('./pages/FeedbackPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const WhatsAppCallbackPage = lazy(() => import('./pages/WhatsAppCallbackPage'));
 const PublicClinicPage = lazy(() => import('./pages/PublicClinicPage'));
+const PublicBookingRequestStatusPage = lazy(() => import('./pages/PublicBookingRequestStatusPage'));
+const BookingRequestsPage = lazy(() => import('./pages/BookingRequestsPage'));
+const BookingInsightsPage = lazy(() => import('./pages/BookingInsightsPage'));
 const PublicFeedbackPage = lazy(() => import('./pages/PublicFeedbackPage'));
 const HelpCenterPage = lazy(() => import('./pages/HelpCenterPage'));
 const HelpGettingStartedPage = lazy(() => import('./pages/HelpGettingStartedPage'));
@@ -35,10 +39,12 @@ const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage'));
 const ClinicalVisitPage = lazy(() => import('./pages/ClinicalVisitPage'));
 const DoctorProfessionalProfilePage = lazy(() => import('./pages/DoctorProfessionalProfilePage'));
 const FounderConsolePage = lazy(() => import('./pages/FounderConsolePage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function App() {
   return (
     <BrowserRouter>
+      <RouteMetadata />
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
           {/* Public routes */}
@@ -58,6 +64,7 @@ function App() {
 
           {/* Public patient booking page - bookzi.in/c/{slug} */}
           <Route path="/c/:slug" element={<PublicClinicPage />} />
+          <Route path="/r" element={<PublicBookingRequestStatusPage />} />
           <Route path="/f/:token" element={<PublicFeedbackPage />} />
 
           <Route
@@ -84,6 +91,8 @@ function App() {
               <Route path="/patients/:patientId" element={<ClinicRoleRoute roles={['ADMIN', 'RECEPTIONIST']}><PatientDetailPage /></ClinicRoleRoute>} />
               <Route path="/services" element={<ClinicRoleRoute roles={['ADMIN']}><ServicesPage /></ClinicRoleRoute>} />
               <Route path="/appointments" element={<AppointmentsPage />} />
+              <Route path="/booking-requests" element={<ClinicRoleRoute roles={['ADMIN', 'RECEPTIONIST', 'DOCTOR']}><BookingRequestsPage /></ClinicRoleRoute>} />
+              <Route path="/booking-insights" element={<ClinicRoleRoute roles={['ADMIN', 'RECEPTIONIST']}><BookingInsightsPage /></ClinicRoleRoute>} />
               <Route path="/clinical/visits/:visitId" element={<ClinicalFeatureRoute><ClinicalVisitPage /></ClinicalFeatureRoute>} />
               <Route path="/clinical/profile" element={<ClinicalFeatureRoute><DoctorProfessionalProfilePage /></ClinicalFeatureRoute>} />
               <Route path="/invoices" element={<ClinicRoleRoute roles={['ADMIN', 'RECEPTIONIST']}><InvoicesPage /></ClinicRoleRoute>} />
@@ -93,8 +102,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* Catch all - redirect to landing */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

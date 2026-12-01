@@ -14,25 +14,28 @@ const MobileNavigation = () => {
   const receptionist = roles.includes('RECEPTIONIST');
   const doctor = roles.includes('DOCTOR');
   const moreItems = [
+    ...(admin || receptionist || doctor ? [{ label: 'Booking requests', to: '/booking-requests' }] : []),
+    ...(admin || receptionist ? [{ label: 'Booking insights', to: '/booking-insights' }] : []),
     ...(admin || receptionist ? [{ label: 'Invoices', to: '/invoices' }] : []),
     ...(admin ? [{ label: 'Feedback', to: '/feedback' }] : []),
     ...(admin ? [{ label: 'Services', to: '/services' }] : []),
     ...(admin ? [
       { label: 'Team & access', to: '/settings?section=team' },
       { label: 'Providers & availability', to: '/settings?section=staff' },
-      { label: 'Booking page', to: '/settings?section=booking-page' },
+      { label: 'Booking page & QR code', to: '/settings?section=booking-page' },
+      { label: 'Booking policy', to: '/settings?section=booking-reliability' },
       { label: 'Reminders', to: '/settings?section=reminders' },
       { label: 'Document branding', to: '/settings?section=documents' },
       { label: 'Settings', to: '/settings' },
     ] : []),
-    ...(isPlatformAdmin() ? [{ label: 'Founder Console', to: '/platform' }] : []),
+    ...(isPlatformAdmin() ? [{ label: 'Founder console', to: '/platform' }] : []),
     ...(clinicalFeatureEnabled && doctor && !receptionist
       ? [{ label: 'Doctor profile', to: '/clinical/profile' }]
       : []),
     { label: 'Help', to: '/help' },
   ];
 
-  const isMoreActive = ['/invoices', '/feedback', '/services', '/settings', '/help']
+  const isMoreActive = ['/booking-requests', '/booking-insights', '/invoices', '/feedback', '/services', '/settings', '/help']
     .some((path) => location.pathname.startsWith(path));
 
   return (

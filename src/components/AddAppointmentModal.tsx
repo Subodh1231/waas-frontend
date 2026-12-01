@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { X, AlertCircle, CheckCircle, Clock, User, Calendar, FileText } from 'lucide-react';
 import {
   createAppointment,
@@ -323,11 +324,14 @@ export default function AddAppointmentModal({
     setTime(dateTime.toTimeString().substring(0, 5));
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(isOpen, dialogRef, onClose);
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-black/50 p-0 sm:items-center sm:justify-center sm:p-4">
-      <div className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Add appointment" tabIndex={-1} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
         {/* Header */}
         <div className="sticky top-0 flex shrink-0 items-center justify-between border-b bg-white px-4 py-3 sm:px-6 sm:py-4">
           <h2 className="text-xl font-bold text-gray-900 sm:text-2xl">New Appointment</h2>

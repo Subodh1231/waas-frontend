@@ -183,8 +183,10 @@ const PublicClinicPage = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
         <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
-          <CheckCircle2 className="w-14 h-14 text-green-500 mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-gray-900 mb-1">Appointment Confirmed</h1>
+          <CheckCircle2 className={`w-14 h-14 mx-auto mb-4 ${confirmation.requiresApproval ? 'text-amber-500' : 'text-green-500'}`} />
+          <h1 className="text-xl font-bold text-gray-900 mb-1">
+            {confirmation.requiresApproval ? 'Request sent for clinic approval' : 'Appointment Confirmed'}
+          </h1>
           <p className="text-gray-600 mb-6">{confirmation.clinicName}</p>
           <div className="text-left bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
             <p><span className="text-gray-500">Provider:</span> <span className="font-medium">{confirmation.doctorName}</span></p>
@@ -192,12 +194,29 @@ const PublicClinicPage = () => {
             <p><span className="text-gray-500">Date:</span> <span className="font-medium">{confirmation.date}</span></p>
             <p><span className="text-gray-500">Time:</span> <span className="font-medium">{confirmation.time}</span></p>
           </div>
+          <p className="mt-4 text-sm text-gray-600">
+            {confirmation.message || (confirmation.requiresApproval
+              ? 'Your appointment is not confirmed until the clinic approves it.'
+              : 'Your appointment is confirmed.')}
+          </p>
+          {confirmation.requiresApproval && confirmation.patientActionToken && (
+            <a
+              href={`/r#token=${encodeURIComponent(confirmation.patientActionToken)}`}
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg border border-blue-600 px-4 py-2 font-medium text-blue-700 hover:bg-blue-50"
+            >
+              View request status
+            </a>
+          )}
         </div>
       </div>
     );
   }
 
   const canBook = selectedDoctor && selectedService && selectedSlot;
+  const selectedBookingPolicy = selectedService?.bookingPolicyOverride
+    || clinic.defaultBookingPolicy
+    || 'INSTANT_CONFIRMATION';
+  const requiresApproval = selectedBookingPolicy === 'CLINIC_APPROVAL';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -352,6 +371,16 @@ const PublicClinicPage = () => {
                   <span className="font-medium">{selectedDoctor?.name}</span> · {selectedService?.name} · {date} at {selectedSlot?.slice(0, 5)}
                 </div>
 
+                <div className={`mb-4 rounded-lg border p-3 text-sm ${
+                  requiresApproval
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-green-200 bg-green-50 text-green-900'
+                }`}>
+                  {requiresApproval
+                    ? 'The clinic must approve this request. Your selected time is not reserved until approval.'
+                    : 'Your appointment will be confirmed immediately when you submit.'}
+                </div>
+
                 <div className="space-y-3">
                   <input
                     type="text"
@@ -390,7 +419,7 @@ const PublicClinicPage = () => {
                   disabled={submitting}
                   className="w-full mt-4 px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:bg-blue-400"
                 >
-                  {submitting ? 'Booking...' : 'Confirm Appointment'}
+                  {submitting ? 'Submitting...' : requiresApproval ? 'Send booking request' : 'Confirm Appointment'}
                 </button>
               </section>
             )}

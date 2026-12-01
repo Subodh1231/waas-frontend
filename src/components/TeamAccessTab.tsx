@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { RefreshCw, Shield, Trash2, UserPlus, Users } from 'lucide-react';
 import api, { getApiErrorMessage } from '../lib/api';
 
@@ -316,6 +317,9 @@ const TeamAccessTab = () => {
     </label>
   );
 
+  const memberDialogRef = useRef<HTMLFormElement>(null);
+  useDialogBehavior(editingMember !== null, memberDialogRef, () => setEditingMember(null));
+
   if (loading) return <div className="rounded-lg bg-white p-6 text-sm text-gray-600">Loading team access…</div>;
 
   return (
@@ -427,9 +431,9 @@ const TeamAccessTab = () => {
         <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setEditingMember(null);
         }}>
-          <form onSubmit={saveMember} className="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl">
+          <form ref={memberDialogRef} role="dialog" aria-modal="true" aria-labelledby="member-dialog-title" tabIndex={-1} onSubmit={saveMember} className="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">Edit member access</h3>
+              <h3 id="member-dialog-title" className="text-lg font-semibold text-gray-900">Edit member access</h3>
               <p className="text-sm text-gray-600">{editingMember.email}</p>
             </div>
             <div>

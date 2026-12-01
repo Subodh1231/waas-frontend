@@ -93,7 +93,7 @@ export default function WhatsAppSettingsTab() {
           <div>
             <h1 className="text-3xl font-bold mb-2">WhatsApp Business</h1>
             <p className="text-green-100 text-lg">
-              Connect your WhatsApp number using Meta's official Cloud API
+              Not yet available for clinics: WhatsApp messaging is not part of Bookzi today.
             </p>
           </div>
           <div className="bg-white/20 p-4 rounded-xl backdrop-blur-sm">

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useDialogBehavior } from '../hooks/useDialogBehavior';
 import { Plus, Edit2, Trash2, UserCheck, UserX } from 'lucide-react';
 import { listStaff, createStaff, updateStaff, deactivateStaff, type Staff, type CreateStaffRequest } from '../lib/api';
 import ProviderServicesModal from './ProviderServicesModal';
@@ -115,6 +116,9 @@ export default function StaffManagementTab() {
     };
     return colors[role] || 'bg-gray-100 text-gray-800';
   };
+
+  const staffDialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(showAddModal, staffDialogRef, handleCloseModal);
 
   return (
     <div className="bg-white shadow rounded-lg">
@@ -248,13 +252,13 @@ export default function StaffManagementTab() {
       {/* Add/Edit Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-0 sm:p-4">
-          <div className="h-dvh max-h-dvh w-full overflow-y-auto bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-lg">
+          <div ref={staffDialogRef} role="dialog" aria-modal="true" aria-labelledby="staff-dialog-title" tabIndex={-1} className="h-dvh max-h-dvh w-full overflow-y-auto bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-lg">
             <div className="flex items-center justify-between border-b px-4 py-4 sm:px-6">
-              <h3 className="text-lg font-semibold text-gray-900">
+              <h3 id="staff-dialog-title" className="text-lg font-semibold text-gray-900">
                 {editingStaff ? 'Edit Staff Member' : 'Add New Staff Member'}
               </h3>
-              <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600">
-                ✕
+              <button type="button" onClick={handleCloseModal} aria-label="Close staff form" className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                <span aria-hidden="true">✕</span>
               </button>
             </div>
 

@@ -25,6 +25,7 @@ export interface ServiceItem {
   category?: string;
   bufferMinutes?: number;
   onlineBookable?: boolean;
+  bookingPolicyOverride?: 'INSTANT_CONFIRMATION' | 'CLINIC_APPROVAL' | null;
 }
 
 export interface DoctorAvailability {
@@ -1102,6 +1103,7 @@ export interface PublicService {
   description?: string;
   price?: number;
   durationMinutes?: number;
+  bookingPolicyOverride?: 'INSTANT_CONFIRMATION' | 'CLINIC_APPROVAL' | null;
 }
 
 export interface PublicClinic {
@@ -1112,6 +1114,9 @@ export interface PublicClinic {
   address?: string;
   phone?: string;
   specialization?: string;
+  defaultBookingPolicy?: 'INSTANT_CONFIRMATION' | 'CLINIC_APPROVAL';
+  requestExpiryHours?: number;
+  minimumLeadTimeHours?: number;
   doctors: PublicDoctor[];
   services: PublicService[];
 }
@@ -1136,13 +1141,95 @@ export interface PublicBookingRequest {
 }
 
 export interface PublicBookingConfirmation {
-  bookingId: string;
+  bookingId?: string;
+  requestId?: string;
   clinicName: string;
   doctorName: string;
   serviceName: string;
   date: string;
   time: string;
   status: string;
+  requiresApproval: boolean;
+  patientActionToken?: string;
+  message?: string;
+}
+
+export type BookingPolicyMode = 'INSTANT_CONFIRMATION' | 'CLINIC_APPROVAL';
+
+export interface BookingPolicySettings {
+  defaultMode: BookingPolicyMode;
+  requestExpiryHours: number;
+  minimumLeadTimeHours: number;
+}
+
+export type BookingRequestStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
+
+export interface BookingRequestStaffResponse {
+  id: string;
+  providerId: string | null;
+  serviceId: string | null;
+  patientName: string;
+  patientPhone: string;
+  contactEmail: string | null;
+  providerName: string;
+  serviceName: string;
+  requestedStartTime: string;
+  requestedEndTime: string;
+  durationMinutes: number;
+  status: BookingRequestStatus;
+  patientAttendanceIntent: 'UNANSWERED' | 'WILL_ATTEND' | 'CANNOT_ATTEND';
+  expiresAt: string;
+  createdAt: string;
+  decisionReason: string | null;
+  decisionAt: string | null;
+  decidedByName: string | null;
+}
+
+export interface PatientBookingRequestStatus {
+  clinicName: string;
+  providerName: string;
+  serviceName: string;
+  appointmentStartTime: string;
+  status: BookingRequestStatus;
+  patientAttendanceIntent: 'UNANSWERED' | 'WILL_ATTEND' | 'CANNOT_ATTEND';
+  expiresAt: string;
+  tokenExpiresAt: string;
+  canWithdraw: boolean;
+  canRespond: boolean;
+}
+
+export interface BookingReliabilityEvent {
+  id: string;
+  actorType: 'STAFF' | 'PATIENT' | 'SYSTEM';
+  action: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  reason: string | null;
+  occurredAt: string;
+}
+
+// Request counts describe one cohort (requests created in the period) and always add up:
+// totalRequests = pending + approved + declined + expired + withdrawn.
+// approvedRequests includes approvals the patient later cancelled (approvedLaterCancelled).
+export interface BookingReliabilityMetrics {
+  totalRequests: number;
+  pendingRequests: number;
+  approvedRequests: number;
+  approvedLaterCancelled: number;
+  declinedRequests: number;
+  expiredRequests: number;
+  withdrawnRequests: number;
+  approvalRatePercent: number | null;
+  averageDecisionMinutes: number | null;
+  totalAppointments: number;
+  confirmedAppointments: number;
+  checkedInAppointments: number;
+  completedAppointments: number;
+  noShowAppointments: number;
+  cancelledAppointments: number;
+  patientCancelledAppointments: number;
+  clinicCancelledAppointments: number;
+  attendanceRatePercent: number | null;
 }
 
 /**
@@ -1180,6 +1267,94 @@ export const createPublicBooking = async (
     params: attribution?.source && attribution.signature
       ? { source: attribution.source, attributionSignature: attribution.signature }
       : undefined,
+  });
+  return response.data;
+};
+
+export const getBookingPolicySettings = async (): Promise<BookingPolicySettings> => {
+  const response = await api.get<BookingPolicySettings>('/api/settings/booking-reliability');
+  return response.data;
+};
+
+export const updateBookingPolicySettings = async (
+  settings: BookingPolicySettings
+): Promise<BookingPolicySettings> => {
+  const response = await api.put<BookingPolicySettings>('/api/settings/booking-reliability', settings);
+  return response.data;
+};
+
+export const getBookingRequests = async (
+  status: BookingRequestStatus = 'PENDING'
+): Promise<BookingRequestStaffResponse[]> => {
+  const response = await api.get<BookingRequestStaffResponse[]>('/api/appointments/requests', {
+    params: { status },
+  });
+  return response.data;
+};
+
+export const approveBookingRequest = async (id: string): Promise<BookingRequestStaffResponse> => {
+  const response = await api.post<BookingRequestStaffResponse>(`/api/appointments/requests/${id}/approve`);
+  return response.data;
+};
+
+export const declineBookingRequest = async (
+  id: string,
+  reason?: string
+): Promise<BookingRequestStaffResponse> => {
+  const response = await api.post<BookingRequestStaffResponse>(`/api/appointments/requests/${id}/decline`, {
+    reason: reason || undefined,
+  });
+  return response.data;
+};
+
+export const getPatientBookingRequestStatus = async (
+  token: string
+): Promise<PatientBookingRequestStatus> => {
+  const response = await api.post<PatientBookingRequestStatus>('/api/public/booking-requests/status', { token });
+  return response.data;
+};
+
+export const withdrawPatientBookingRequest = async (
+  token: string
+): Promise<PatientBookingRequestStatus> => {
+  const response = await api.post<PatientBookingRequestStatus>('/api/public/booking-requests/withdraw', { token });
+  return response.data;
+};
+
+export const updatePatientBookingRequestIntent = async (
+  token: string,
+  intent: 'WILL_ATTEND' | 'CANNOT_ATTEND'
+): Promise<PatientBookingRequestStatus> => {
+  const response = await api.post<PatientBookingRequestStatus>('/api/public/booking-requests/rsvp', {
+    token,
+    intent,
+  });
+  return response.data;
+};
+
+export const getAppointmentReliabilityEvents = async (
+  appointmentId: string
+): Promise<BookingReliabilityEvent[]> => {
+  const response = await api.get<BookingReliabilityEvent[]>(
+    `/api/appointments/${appointmentId}/reliability-events`
+  );
+  return response.data;
+};
+
+export const updateAppointmentAttendance = async (
+  appointmentId: string,
+  action: 'CHECK_IN' | 'COMPLETE' | 'NO_SHOW' | 'CORRECT',
+  options?: { targetStatus?: string; reason?: string }
+): Promise<void> => {
+  await api.post(`/api/appointments/${appointmentId}/attendance`, { action, ...options });
+};
+
+export const getBookingReliabilityMetrics = async (
+  from: string,
+  to: string
+): Promise<BookingReliabilityMetrics> => {
+  const response = await api.get<BookingReliabilityMetrics>('/api/appointments/reliability-metrics', {
+    params: { from, to },
   });
   return response.data;
 };
